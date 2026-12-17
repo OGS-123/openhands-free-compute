@@ -1,0 +1,25 @@
+name: GPU runner smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  llama-server:
+    runs-on: [self-hosted, linux, x64, gpu]
+    timeout-minutes: 30
+    env:
+      LLAMA_MODEL_PATH: ${{ vars.LLAMA_MODEL_PATH }}
+      LLAMA_SERVER_BIN: ${{ vars.LLAMA_SERVER_BIN }}
+      LLAMA_GPU_LAYERS: ${{ vars.LLAMA_GPU_LAYERS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: iterative/setup-cml@v1
+      - name: Check GPU and CML
+        run: |
+          nvidia-smi
+          cml --version
+      - name: Smoke-test llama.cpp API
+        run: bash scripts/smoke-test-llama-server.sh
