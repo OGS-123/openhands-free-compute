@@ -22,6 +22,11 @@ trap cleanup EXIT
 ready=false
 for _ in $(seq 1 120); do
   if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+    if ! kill -0 "$server_pid" 2>/dev/null; then
+      printf 'llama-server exited while its health endpoint responded; log follows:\n' >&2
+      cat "$log_file" >&2
+      exit 1
+    fi
     ready=true
     break
   fi

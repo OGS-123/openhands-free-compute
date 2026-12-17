@@ -1,31 +1,30 @@
 # OpenHands Free Compute
 
-An integration starter for running [OpenHands](https://github.com/OpenHands/OpenHands) with [llama.cpp](https://github.com/ggerganov/llama.cpp) as an OpenAI-compatible inference server, and using [CML](https://github.com/iterative/cml) with a third-party GPU runner for CI smoke tests.
+A runnable integration of [OpenHands Agent Canvas](https://github.com/OpenHands/OpenHands), [llama.cpp](https://github.com/ggerganov/llama.cpp), and a self-hosted GitHub Actions GPU runner. Includes a standalone HTML control page for [GitHub Pages](https://pages.github.com/).
 
-This repository connects the upstream projects; it does not copy or merge their source trees. Each remains independently versioned and governed by its own license.
+The upstream source trees remain separate. This project connects their published interfaces and workflows; it does not copy or relicense upstream code.
 
-## Architecture
+## What runs where
 
-- **OpenHands** plans and executes coding tasks.
-- **llama.cpp** serves a locally hosted GGUF model over its OpenAI-compatible HTTP API.
-- **CML and GitHub Actions** run a GPU smoke test on a configured self-hosted runner.
-
-See [local setup](docs/local-setup.md), [GPU runner setup](docs/gpu-runners.md), and the [architecture notes](docs/architecture.md).
-
-## About “free” compute
-
-llama.cpp is open source, and some model weights and runner providers offer free usage. Neither CML nor this repository supplies free GPU hardware, model weights, or guaranteed free inference. Provider free tiers, quotas, terms, and availability can change; check them before use. A self-hosted or third-party runner must be configured separately.
+- **Agent Canvas** provides the OpenHands UI and coding agent on your computer or server.
+- **llama.cpp** serves a GGUF model on the same host over its OpenAI-compatible API.
+- **GitHub Actions + CML** run an optional GPU smoke test on a self-hosted GPU runner you control.
+- **GitHub Pages** hosts `site/index.html`, a standalone connection helper. It stores endpoint URLs in that browser only; it does not host the model or proxy requests.
 
 ## Quick start
 
-1. Install/build `llama-server` and download a GGUF model you are authorized to use.
-2. Start the server on a network reachable by OpenHands; see [local setup](docs/local-setup.md).
-3. Configure OpenHands to use the server's OpenAI-compatible `/v1` endpoint.
-4. Configure a GitHub Actions-compatible GPU runner and set the repository variable `LLAMA_MODEL_PATH`; see [GPU runner setup](docs/gpu-runners.md).
-5. Run **GPU runner smoke test** from the Actions tab.
+1. Install Node.js 24+, `uv`, and a llama.cpp build appropriate for your GPU. Download a GGUF model whose license permits your use.
+2. Start the model server and OpenHands as described in [local setup](docs/local-setup.md).
+3. Configure the OpenHands LLM profile to use the llama.cpp `/v1` endpoint and the model ID returned by `/v1/models`.
+4. To run CI smoke tests, configure your own GPU machine as a self-hosted GitHub Actions runner and follow [GPU runner setup](docs/gpu-runners.md).
+5. In **Settings → Pages**, choose **GitHub Actions** as the deployment source. The Pages workflow publishes `site/`; open the Pages URL when deployment completes.
 
-The workflow binds the inference server to loopback and checks that the model API starts. It does not expose a public endpoint or connect the temporary CI runner to a running OpenHands deployment. For persistent inference, deploy both services on a private network or use a properly authenticated private connection; do not expose an unauthenticated model server to the internet.
+## Compute is not guaranteed free
 
-## Project status
+OpenHands, llama.cpp, CML, and the GitHub Actions runner software are open source. They do not provide free GPU hardware. Using your own GPU host can avoid a hosted-GPU bill, but you still pay for hardware, electricity, storage, and network access. Third-party GPU free tiers and quotas can change and are not promised by this project.
 
-This is an integration scaffold, not a merged distribution of OpenHands, llama.cpp, or CML. The included workflow validates that a configured GPU runner can launch llama.cpp; connecting production OpenHands deployments and provisioning provider-specific runners are deployment-specific follow-up work.
+## Security
+
+Keep llama.cpp and the OpenHands backend on loopback or a private network. Do not expose an unauthenticated model API or agent service to the public internet. OpenHands agents can execute code and access files available to their runtime. Use an isolated workspace or Docker sandbox, and review OpenHands' self-hosting security guidance before any remote deployment. The GitHub Pages page is static and never asks for or stores API keys.
+
+See [architecture](docs/architecture.md), [local setup](docs/local-setup.md), and [GPU runner setup](docs/gpu-runners.md).

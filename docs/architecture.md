@@ -3,20 +3,25 @@
 This repository composes upstream services instead of copying their code.
 
 ```text
-User -> OpenHands agent -> OpenAI-compatible API -> llama.cpp / GGUF model
-                                            |
-                      separately: GitHub Actions + CML -> configured GPU runner
+Browser -> OpenHands Agent Canvas -> OpenAI-compatible API -> llama.cpp / GGUF model
+    |                                                      |
+    +-> GitHub Pages static connection helper              +-> same host/private network
+
+Separately: GitHub Actions + CML -> self-hosted GPU runner -> llama.cpp smoke test
 ```
 
 ## Components
 
-- **OpenHands** remains the coding-agent UI and orchestration layer. Point its LLM provider at a reachable llama.cpp server endpoint.
+- **OpenHands Agent Canvas** is the current self-hosted OpenHands UI and agent orchestration application. Install/run it on the machine that can reach the model endpoint.
 - **llama.cpp** loads a GGUF model and exposes the OpenAI-compatible API used by OpenHands.
-- **CML** is an open-source CI/ML workflow tool. The example uses its GitHub setup action inside Actions; a GPU-capable runner must already be registered/configured with the repository or provisioned through a provider workflow.
+- **CML** is an open-source CI/ML workflow tool. The example uses its GitHub setup action inside Actions. A GPU machine must already be registered as a self-hosted GitHub Actions runner.
+- **GitHub Pages** can publish the static helper in `site/`. It stores endpoint URLs in browser local storage and optionally checks llama.cpp from the user's browser; it is not an inference service or proxy.
 
 ## Network and lifecycle
 
-The included Actions job is an isolated smoke test. It starts llama.cpp on loopback, checks readiness, then shuts it down. It does not expose the model endpoint, create a durable inference service, or connect to a separately deployed OpenHands instance. For actual use, OpenHands and the model server need network reachability. Prefer a private network and authentication/transport controls appropriate to the deployment; do not expose the default unauthenticated llama.cpp endpoint publicly.
+For local use, OpenHands Agent Canvas and llama.cpp run on the same host, so the model endpoint can remain on loopback. If OpenHands runs in a container or on a different host, configure a private route and set the endpoint to an address reachable from the agent runtime (not merely from the user's browser).
+
+The included Actions job is an isolated smoke test. It starts llama.cpp on loopback, checks readiness, then shuts it down. It does not create a durable inference service or connect the temporary runner to OpenHands. Do not expose the default unauthenticated llama.cpp endpoint publicly.
 
 ## Licensing
 

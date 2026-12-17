@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10141d">
+    <meta name="description" content="Connect OpenHands Agent Canvas to a local llama.cpp model server.">
+    <title>OpenHands + llama.cpp</title>
+    <style>
+      :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #10141d; color: #eef2ff; }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      main { width: min(760px, 100% - 2rem); margin: 0 auto; padding: 3rem 0 4rem; }
+      h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.1; }
+      h2 { margin: 2rem 0 .6rem; font-size: 1.2rem; }
+      p, .muted { color: #bac3d6; }
+      .eyebrow { color: #8bd5ca; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+      .panel { margin-top: 1.5rem; padding: clamp(1rem, 4vw, 1.5rem); border: 1px solid #30394b; border-radius: 14px; background: #171d29; }
+      label { display: block; margin: 1rem 0 .35rem; font-weight: 650; }
+      input { width: 100%; padding: .8rem; border: 1px solid #46536b; border-radius: 8px; background: #0e131c; color: inherit; font: inherit; }
+      button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.8rem; margin: 1rem .5rem 0 0; padding: .65rem 1rem; border: 1px solid #8bd5ca; border-radius: 8px; background: #8bd5ca; color: #10141d; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+      button.secondary, .button.secondary { background: transparent; color: #eef2ff; border-color: #59667e; }
+      button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #f4d35e; outline-offset: 3px; }
+      code { overflow-wrap: anywhere; color: #a9def9; }
+      pre { overflow-x: auto; padding: 1rem; border-radius: 8px; background: #0e131c; color: #d7e3fc; white-space: pre-wrap; }
+      #status { min-height: 1.5rem; margin-bottom: 0; }
+      .notice { padding-left: 1rem; border-left: 3px solid #f4d35e; }
+      footer { margin-top: 2rem; font-size: .9rem; }
+      @media (prefers-reduced-motion: no-preference) { button, .button { transition: filter .15s ease; } button:hover, .button:hover { filter: brightness(1.12); } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Open source · local-first</p>
+      <h1>OpenHands + llama.cpp</h1>
+      <p>Use your own GPU to run a local model for OpenHands Agent Canvas. This page is a static helper; it does not host or proxy inference.</p>
+
+      <section class="panel" aria-labelledby="connect-title">
+        <h2 id="connect-title">Your endpoints</h2>
+        <label for="agent-url">OpenHands Agent Canvas URL</label>
+        <input id="agent-url" type="url" autocomplete="url" placeholder="http://localhost:8000">
+        <label for="llama-url">llama.cpp server URL</label>
+        <input id="llama-url" type="url" autocomplete="url" placeholder="http://127.0.0.1:8080">
+        <button id="save">Save on this device</button>
+        <button id="check" class="secondary">Check model server</button>
+        <a id="open-agent" class="button secondary" href="http://localhost:8000" target="_blank" rel="noopener noreferrer">Open Agent Canvas</a>
+        <p id="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section>
+        <h2>Configure OpenHands</h2>
+        <p>In Agent Canvas, open <strong>Settings → LLM</strong> and set your OpenAI-compatible profile:</p>
+        <pre><code>Base URL: http://127.0.0.1:8080/v1
+Model:    the ID returned by /v1/models
+API key:  not enabled by default in llama.cpp</code></pre>
+        <p class="notice">Keep the model API private. If the Agent Canvas form requires an API-key field, use a placeholder only for a private local endpoint. Never expose an unauthenticated llama.cpp server publicly.</p>
+        <p>For containers or remote hosts, <code>127.0.0.1</code> may not be reachable from the agent runtime. Configure a private network route and use its address instead.</p>
+      </section>
+
+      <section>
+        <h2>GPU runner</h2>
+        <p>The included CI workflow uses the open-source GitHub Actions self-hosted runner and CML. You need to supply a GPU machine; GitHub-hosted free runners do not provide GPU compute for this workflow.</p>
+        <a class="button secondary" href="https://github.com/OGS-123/openhands-free-compute/blob/main/docs/gpu-runners.md" target="_blank" rel="noopener noreferrer">Set up a GPU runner</a>
+        <a class="button secondary" href="https://github.com/OGS-123/openhands-free-compute/blob/main/docs/local-setup.md" target="_blank" rel="noopener noreferrer">Read local setup</a>
+      </section>
+      <footer class="muted">Endpoint URLs are stored only in this browser. No API keys are requested or stored. Hosted GPU free tiers and quotas are not guaranteed.</footer>
+    </main>
+    <script>
+      const agentInput = document.querySelector("#agent-url");
+      const llamaInput = document.querySelector("#llama-url");
+      const status = document.querySelector("#status");
+      const openAgent = document.querySelector("#open-agent");
+      const storageKey = "openhands-free-compute-settings";
+
+      function normalizedUrl(value, fallback) {
+        const parsed = new URL(value.trim() || fallback);
+        if (!["http:", "https:"].includes(parsed.protocol)) {
+          throw new Error("Use an http or https URL.");
+        }
+        return parsed.href.replace(/\/+$/, "");
+      }
+
+      function updateAgentLink() {
+        try {
+          openAgent.href = normalizedUrl(agentInput.value, "http://localhost:8000");
+        } catch {
+          status.textContent = "Enter a valid OpenHands URL.";
+        }
+      }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+        agentInput.value = saved.agentUrl || "http://localhost:8000";
+        llamaInput.value = saved.llamaUrl || "http://127.0.0.1:8080";
+      } catch {
+        agentInput.value = "http://localhost:8000";
+        llamaInput.value = "http://127.0.0.1:8080";
+      }
+      updateAgentLink();
+
+      agentInput.addEventListener("input", updateAgentLink);
+      document.querySelector("#save").addEventListener("click", () => {
+        try {
+          const agentUrl = normalizedUrl(agentInput.value, "http://localhost:8000");
+          const llamaUrl = normalizedUrl(llamaInput.value, "http://127.0.0.1:8080");
+          localStorage.setItem(storageKey, JSON.stringify({ agentUrl, llamaUrl }));
+          openAgent.href = agentUrl;
+          status.textContent = "Saved endpoint URLs in this browser.";
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      });
+
+      document.querySelector("#check").addEventListener("click", async () => {
+        status.textContent = "Checking llama.cpp…";
+        try {
+          const base = normalizedUrl(llamaInput.value, "http://127.0.0.1:8080");
+          const [health, models] = await Promise.all([
+            fetch(`${base}/health`),
+            fetch(`${base}/v1/models`)
+          ]);
+          if (!health.ok || !models.ok) {
+            throw new Error(`Server returned HTTP ${!health.ok ? health.status : models.status}.`);
+          }
+          const data = await models.json();
+          const ids = (data.data || []).map((model) => model.id).filter(Boolean);
+          status.textContent = ids.length ? `Connected. Model: ${ids.join(", ")}` : "Connected; no model IDs were returned.";
+        } catch (error) {
+          status.textContent = `${error.message} Check the URL and browser CORS settings, or verify /health and /v1/models with curl.`;
+        }
+      });
+    </script>
+  </body>
+</html>
